@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Spade — Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #1a1a1a; }
+  .dash { padding: 20px; display: grid; gap: 14px; max-width: 1400px; margin: 0 auto; }
+  .header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid #e0ddd6; }
+  .header-left { display: flex; align-items: baseline; gap: 12px; }
+  .header-title { font-size: 22px; font-weight: 500; letter-spacing: -0.3px; color: #1a1a1a; }
+  .header-date { font-size: 13px; color: #888; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .refresh-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #555; cursor: pointer; padding: 5px 12px; border: 1px solid #d0cdc6; border-radius: 8px; background: white; }
+  .refresh-btn:hover { background: #f0ede8; }
+  .section-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: #999; display: flex; align-items: center; justify-content: space-between; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 99px; }
+  .badge-live { background: #EAF3DE; color: #3B6D11; }
+  .badge-neutral { background: #f0ede8; color: #666; }
+  .badge-err { background: #FCEBEB; color: #A32D2D; }
+  .badge-warn { background: #FAEEDA; color: #854F0B; }
+  .grid-cams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .grid-main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .panel { background: white; border: 1px solid #e8e5de; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .panel-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: #aaa; }
+  .panel-link { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #1a6bc7; padding: 5px 11px; border: 1px solid #b3d0f0; border-radius: 8px; text-decoration: none; width: fit-content; }
+  .panel-link:hover { background: #eaf2fc; }
+  .panel-img-placeholder { flex: 1; background: #f8f6f2; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #bbb; border: 1px dashed #ddd; min-height: 80px; cursor: pointer; transition: background 0.15s; }
+  .panel-img-placeholder:hover { background: #f0ede8; }
+  .upload-hint { text-align: center; line-height: 1.6; }
+  .upload-hint svg { display: block; margin: 0 auto 4px; opacity: 0.4; }
+  .span-col { grid-column: 1 / -1; }
+  .metrics-grid { display: grid; gap: 8px; }
+  .metric-card { background: #f8f6f2; border-radius: 8px; padding: 11px 13px; }
+  .metric-label { font-size: 11px; color: #888; margin-bottom: 4px; }
+  .metric-value { font-size: 26px; font-weight: 500; color: #1a1a1a; line-height: 1; }
+  .metric-sub { font-size: 11px; color: #aaa; margin-top: 3px; }
+  .status-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .edit-btn { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #555; cursor: pointer; padding: 4px 10px; border: 1px solid #d0cdc6; border-radius: 8px; background: none; }
+  .edit-btn:hover { background: #f0ede8; }
+  input[type="file"] { display: none; }
+
+  /* accent tops */
+  .procore-accent { border-top: 3px solid #F04E37; }
+  .revizto-accent { border-top: 3px solid #E63329; }
+  .hammertech-accent { border-top: 3px solid #1A73E8; }
+  .drone-accent { border-top: 3px solid #0091D2; }
+  .cupix-accent { border-top: 3px solid #FF6B2B; }
+  .evercam-accent { border-top: 3px solid #CC0000; }
+  .voyage-accent { border-top: 3px solid #1FAD6F; }
+  .calendar-accent { border-top: 3px solid #0072C6; }
+  .activities-accent { border-top: 3px solid #888; }
+
+  /* cam panels */
+  .cam-panel { padding: 10px 12px; min-height: 0; }
+  .cam-widget-wrap { border-radius: 8px; overflow: hidden; min-height: 180px; background: #111; }
+  .cam-widget-wrap .ec-container { height: 180px; }
+
+  /* modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: white; border-radius: 12px; padding: 20px; width: 380px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); }
+  .modal-title { font-size: 15px; font-weight: 500; }
+  .modal-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-field label { font-size: 12px; color: #666; display: block; margin-bottom: 4px; }
+  .modal-field input { width: 100%; padding: 7px 10px; border: 1px solid #d0cdc6; border-radius: 8px; font-size: 14px; }
+  .modal-actions { display: flex; gap: 8px; }
+  .btn-save { padding: 7px 16px; background: #1a6bc7; color: white; border: none; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .btn-cancel { padding: 7px 14px; background: none; border: 1px solid #d0cdc6; border-radius: 8px; font-size: 13px; cursor: pointer; }
+
+  @media (max-width: 900px) {
+    .grid-cams { grid-template-columns: repeat(2, 1fr); }
+    .grid-main { grid-template-columns: 1fr; }
+    .span-col { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="dash">
+
+  <div class="header">
+    <div class="header-left">
+      <span class="header-title">Project Spade</span>
+      <span class="header-date" id="date-display"></span>
+    </div>
+    <div class="header-right">
+      <button class="refresh-btn" onclick="fetchProcore()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        Refresh Procore
+      </button>
+      <span id="procore-status" class="badge badge-neutral">Loading...</span>
+    </div>
+  </div>
+
+  <div class="section-label">
+    Site cameras — Evercam
+    <span class="badge badge-live">&#x25cf; Live</span>
+  </div>
+
+  <div class="grid-cams">
+    <div class="panel cam-panel evercam-accent">
+      <div class="panel-label">Site cam 1</div>
+      <div class="cam-widget-wrap">
+        <iframe allow="fullscreen" sandbox="allow-scripts allow-same-origin allow-popups" style="width:100%;height:180px;border:none;border-radius:8px;display:block;" src="https://dash.evercam.io/v2/widgets?widgetKey=434b1578834b46f08f59c6dba5ddaae4&widgetId=bbdccaef&isWidget=true"></iframe>
+      </div>
+    </div>
+    <div class="panel cam-panel evercam-accent">
+      <div class="panel-label">Site cam 2</div>
+      <div class="cam-widget-wrap">
+        <iframe allow="fullscreen" sandbox="allow-scripts allow-same-origin allow-popups" style="width:100%;height:180px;border:none;border-radius:8px;display:block;" src="https://dash.evercam.io/v2/widgets?widgetKey=9741a1a4d3874ffb8af0845a5ab10a89&widgetId=5be88b6c&isWidget=true"></iframe>
+      </div>
+    </div>
+    <div class="panel cam-panel evercam-accent">
+      <div class="panel-label">Site cam 3</div>
+      <div class="cam-widget-wrap">
+        <iframe allow="fullscreen" sandbox="allow-scripts allow-same-origin allow-popups" style="width:100%;height:180px;border:none;border-radius:8px;display:block;" src="https://dash.evercam.io/v2/widgets?widgetKey=78bda4c8cfc54c3ba936bf7ce9563358&widgetId=ba7e37bb&isWidget=true"></iframe>
+      </div>
+    </div>
+    <div class="panel cam-panel evercam-accent">
+      <div class="panel-label">Site cam 4</div>
+      <div class="cam-widget-wrap">
+        <iframe allow="fullscreen" sandbox="allow-scripts allow-same-origin allow-popups" style="width:100%;height:180px;border:none;border-radius:8px;display:block;" src="https://dash.evercam.io/v2/widgets?widgetKey=5bb4f9bf313c4aeaa6b721e2f7e6c251&widgetId=f7f22443&isWidget=true"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-main">
+
+    <div class="panel activities-accent" style="grid-row: span 2;">
+      <div class="panel-label">Today's top activities</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <span class="badge badge-neutral">Project-wide</span>
+        <span class="badge badge-neutral">Per-trade / area</span>
+      </div>
+      <div id="act-ph" class="panel-img-placeholder" onclick="document.getElementById('act').click()">
+        <div class="upload-hint">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          Click to upload screenshot
+        </div>
+      </div>
+      <input type="file" id="act" accept="image/*" onchange="loadImage(event,'act-img','act-ph')">
+      <img id="act-img" style="display:none;width:100%;border-radius:8px;object-fit:cover;">
+      <a class="panel-link" href="#" onclick="return false;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Open
+      </a>
+    </div>
+
+    <div class="panel revizto-accent">
+      <div class="panel-label">Coordination — Revizto</div>
+      <div class="metrics-grid" style="grid-template-columns:1fr 1fr;">
+        <div class="metric-card">
+          <div class="metric-label">Open issues</div>
+          <div class="metric-value" id="rev-issues">—</div>
+          <div class="metric-sub">Manual entry</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Resolved this week</div>
+          <div class="metric-value" id="rev-resolved">—</div>
+          <div class="metric-sub">Manual entry</div>
+        </div>
+      </div>
+      <div id="rev-ph" class="panel-img-placeholder" style="min-height:60px;" onclick="document.getElementById('rev').click()">
+        <div class="upload-hint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Upload screenshot</div>
+      </div>
+      <input type="file" id="rev" accept="image/*" onchange="loadImage(event,'rev-img','rev-ph')">
+      <img id="rev-img" style="display:none;width:100%;border-radius:8px;object-fit:cover;max-height:100px;">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="badge badge-neutral">No API — manual</span>
+        <button class="edit-btn" onclick="editMetrics('revizto')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Edit
+        </button>
+      </div>
+    </div>
+
+    <div class="panel drone-accent">
+      <div class="panel-label">Drone — DroneDeploy</div>
+      <div id="drone-ph" class="panel-img-placeholder" style="min-height:100px;" onclick="document.getElementById('drone').click()">
+        <div class="upload-hint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></svg>Upload DroneDeploy screenshot</div>
+      </div>
+      <input type="file" id="drone" accept="image/*" onchange="loadImage(event,'drone-img','drone-ph')">
+      <img id="drone-img" style="display:none;width:100%;border-radius:8px;object-fit:cover;max-height:110px;">
+      <a class="panel-link" href="https://www.dronedeploy.com" target="_blank">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Open DroneDeploy
+      </a>
+    </div>
+
+    <div class="panel calendar-accent">
+      <div class="panel-label">Project calendar — site-wide meetings & events</div>
+      <div id="cal-ph" class="panel-img-placeholder" style="min-height:80px;" onclick="document.getElementById('cal').click()">
+        <div class="upload-hint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Upload calendar screenshot</div>
+      </div>
+      <input type="file" id="cal" accept="image/*" onchange="loadImage(event,'cal-img','cal-ph')">
+      <img id="cal-img" style="display:none;width:100%;border-radius:8px;object-fit:cover;max-height:90px;">
+      <a class="panel-link" href="https://outlook.office.com/calendar" target="_blank">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Outlook calendar
+      </a>
+    </div>
+
+    <div class="panel voyage-accent">
+      <div class="panel-label">Deliveries / major site events today</div>
+      <div id="voy-ph" class="panel-img-placeholder" style="min-height:80px;" onclick="document.getElementById('voy').click()">
+        <div class="upload-hint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Upload Voyage Control screenshot</div>
+      </div>
+      <input type="file" id="voy" accept="image/*" onchange="loadImage(event,'voy-img','voy-ph')">
+      <img id="voy-img" style="display:none;width:100%;border-radius:8px;object-fit:cover;max-height:90px;">
+      <a class="panel-link" href="https://app.voyagecontrol.com" target="_blank">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Voyage Control
+      </a>
+    </div>
+
+    <div class="panel hammertech-accent">
+      <div class="panel-label">Safety — Hammertech</div>
+      <div class="metrics-grid" style="grid-template-columns:repeat(3,1fr);">
+        <div class="metric-card">
+          <div class="metric-label">Incidents</div>
+          <div class="metric-value" id="ham-incidents">—</div>
+          <div class="metric-sub">This month</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Inspections</div>
+          <div class="metric-value" id="ham-insp">—</div>
+          <div class="metric-sub">Open</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Days safe</div>
+          <div class="metric-value" id="ham-days">—</div>
+          <div class="metric-sub">Streak</div>
+        </div>
+      </div>
+      <div id="ham-ph" class="panel-img-placeholder" style="min-height:50px;" onclick="document.getElementById('ham').click()">
+        <div class="upload-hint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Upload Hammertech screenshot</div>
+      </div>
+      <input type="file" id="ham" accept="image/*" onchange="loadImage(event,'ham-img','ham-ph')">
+      <img id="ham-img" style="display:none;width:100%;border-radius:8px;object-fit:cover;max-height:80px;">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="badge badge-neutral">No API — manual</span>
+        <button class="edit-btn" onclick="editMetrics('hammertech')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Edit
+        </button>
+      </div>
+    </div>
+
+    <div class="panel cupix-accent span-col">
+      <div class="panel-label">Progress tracking — Cupix</div>
+      <div id="cupix-ph" class="panel-img-placeholder" style="min-height:110px;" onclick="document.getElementById('cupix').click()">
+        <div class="upload-hint"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>Upload Cupix screenshot</div>
+      </div>
+      <input type="file" id="cupix" accept="image/*" onchange="loadImage(event,'cupix-img','cupix-ph')">
+      <img id="cupix-img" style="display:none;width:100%;border-radius:8px;object-fit:cover;max-height:150px;">
+      <a class="panel-link" href="https://app.cupix.com" target="_blank">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Open Cupix
+      </a>
+    </div>
+
+    <div class="panel procore-accent span-col">
+      <div class="panel-label">Project vitals — Procore</div>
+      <div class="status-row">
+        <span id="procore-status-inline" class="badge badge-neutral">Loading...</span>
+        <span style="font-size:11px;color:#aaa;" id="procore-updated"></span>
+      </div>
+      <div class="metrics-grid" style="grid-template-columns:repeat(3,1fr);">
+        <div class="metric-card">
+          <div class="metric-label">Open RFIs</div>
+          <div class="metric-value" id="rfi-count">—</div>
+          <div class="metric-sub" id="rfi-sub">Fetching...</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Submittals pending</div>
+          <div class="metric-value" id="sub-count">—</div>
+          <div class="metric-sub" id="sub-sub">Fetching...</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Punch items open</div>
+          <div class="metric-value" id="punch-count">—</div>
+          <div class="metric-sub" id="punch-sub">Fetching...</div>
+        </div>
+      </div>
+      <div id="procore-ph" class="panel-img-placeholder" style="min-height:60px;" onclick="document.getElementById('procore').click()">
+        <div class="upload-hint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Upload Procore screenshot</div>
+      </div>
+      <input type="file" id="procore" accept="image/*" onchange="loadImage(event,'procore-img','procore-ph')">
+      <img id="procore-img" style="display:none;width:100%;border-radius:8px;object-fit:cover;max-height:140px;">
+      <a class="panel-link" href="https://us02.procore.com/webclients/host/companies/598134325756400/projects/598134326514604/tools/hubs/project-hub/views/overview" target="_blank">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Open Procore
+      </a>
+    </div>
+
+  </div>
+</div>
+
+<!-- Edit modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Edit metrics</div>
+    <div class="modal-fields" id="modal-fields"></div>
+    <div class="modal-actions">
+      <button class="btn-save" onclick="saveMetrics()">Save</button>
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CLIENT_ID = 'jNBn6K1hcjORROg9tD0rsvV-BFQX1ezPqQhb7MGSSNY';
+const CLIENT_SECRET = 'Y2QODhCeNZqHcQvBGiwnrWyzBwim6dsygYpVGzPt-Cs';
+const COMPANY_ID = '598134325756400';
+const PROJECT_ID = '598134326514604';
+let accessToken = null;
+let currentEditTarget = null;
+
+document.getElementById('date-display').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
+function loadImage(event, imgId, phId) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById(imgId);
+    const ph = document.getElementById(phId);
+    img.src = e.target.result;
+    img.style.display = 'block';
+    if (ph) ph.style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function getToken() {
+  const resp = await fetch('https://login.procore.com/oauth/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ grant_type: 'client_credentials', client_id: CLIENT_ID, client_secret: CLIENT_SECRET })
+  });
+  const data = await resp.json();
+  if (!data.access_token) throw new Error('Auth failed');
+  return data.access_token;
+}
+
+function setStatus(text, type) {
+  ['procore-status', 'procore-status-inline'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.className = 'badge badge-' + type; el.textContent = text; }
+  });
+}
+
+async function fetchProcore() {
+  setStatus('Loading...', 'neutral');
+  ['rfi-sub','sub-sub','punch-sub'].forEach(id => document.getElementById(id).textContent = 'Fetching...');
+  try {
+    if (!accessToken) accessToken = await getToken();
+    const headers = { 'Authorization': `Bearer ${accessToken}`, 'Procore-Company-Id': COMPANY_ID };
+    const base = 'https://api.procore.com/rest/v1.0';
+    const [rfis, subs, punch] = await Promise.all([
+      fetch(`${base}/projects/${PROJECT_ID}/rfis?status=open&per_page=1`, { headers }),
+      fetch(`${base}/projects/${PROJECT_ID}/submittals?status=pending_review&per_page=1`, { headers }),
+      fetch(`${base}/projects/${PROJECT_ID}/punch_items?status=initiated&per_page=1`, { headers })
+    ]);
+    const getCount = async (resp) => {
+      const h = resp.headers.get('Total') || resp.headers.get('X-Total');
+      if (h) return parseInt(h);
+      const d = await resp.json();
+      return Array.isArray(d) ? d.length : '—';
+    };
+    const [rfi, sub, pun] = await Promise.all([getCount(rfis), getCount(subs), getCount(punch)]);
+    document.getElementById('rfi-count').textContent = rfi;
+    document.getElementById('sub-count').textContent = sub;
+    document.getElementById('punch-count').textContent = pun;
+    document.getElementById('rfi-sub').textContent = 'Open';
+    document.getElementById('sub-sub').textContent = 'Pending review';
+    document.getElementById('punch-sub').textContent = 'Open';
+    const now = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    document.getElementById('procore-updated').textContent = 'Updated ' + now;
+    setStatus('● Live — Procore', 'live');
+  } catch(err) {
+    setStatus('Connection error', 'err');
+    ['rfi-sub','sub-sub','punch-sub'].forEach(id => document.getElementById(id).textContent = 'Check credentials');
+    console.error(err);
+  }
+}
+
+const modalConfigs = {
+  revizto: { title: 'Edit Revizto metrics', fields: [{ id: 'rev-issues', label: 'Open issues' }, { id: 'rev-resolved', label: 'Resolved this week' }] },
+  hammertech: { title: 'Edit Hammertech metrics', fields: [{ id: 'ham-incidents', label: 'Incidents this month' }, { id: 'ham-insp', label: 'Open inspections' }, { id: 'ham-days', label: 'Days safe (streak)' }] }
+};
+
+function editMetrics(target) {
+  currentEditTarget = target;
+  const config = modalConfigs[target];
+  document.getElementById('modal-title').textContent = config.title;
+  document.getElementById('modal-fields').innerHTML = config.fields.map(f => {
+    const cur = document.getElementById(f.id).textContent.trim();
+    return `<div class="modal-field"><label>${f.label}</label><input type="number" id="input-${f.id}" value="${cur === '—' ? '' : cur}" placeholder="0"></div>`;
+  }).join('');
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function saveMetrics() {
+  modalConfigs[currentEditTarget].fields.forEach(f => {
+    const val = document.getElementById('input-' + f.id).value;
+    if (val !== '') document.getElementById(f.id).textContent = val;
+  });
+  closeModal();
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  currentEditTarget = null;
+}
+
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+fetchProcore();
+</script>
+</body>
+</html>
